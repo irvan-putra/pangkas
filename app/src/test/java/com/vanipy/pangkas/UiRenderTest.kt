@@ -123,6 +123,11 @@ class UiRenderTest {
 
         val activity = Robolectric.buildActivity(GrantedMainActivity::class.java).setup().get()
         idle(3_000)
+        val walk = render(activity.window.decorView, "walk.png")
+        assertTrue("the walk screen was not rendered", walk.length() > 0)
+
+        assertTrue("no way into the sizes view", clickButton(activity.window.decorView, "← Sizes"))
+        idle(500)
         val home = render(activity.window.decorView, "home.png")
         assertTrue("home screen was not rendered", home.length() > 0)
 

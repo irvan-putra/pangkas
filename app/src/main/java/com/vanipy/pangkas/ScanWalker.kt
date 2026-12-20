@@ -1,7 +1,6 @@
 package com.vanipy.pangkas
 
 import java.io.File
-import java.nio.file.Files
 
 /** What one walk of a storage root found, and what it was not allowed to look at. */
 data class ScanOutcome(
@@ -28,36 +27,19 @@ class ScanWalker(
         val started = now()
         val builder = DirectoryTreeBuilder(root.absolutePath)
         val unreadable = ArrayList<String>()
-        val pending = ArrayDeque<File>()
-        pending.addLast(root)
         var seen = 0
-        while (pending.isNotEmpty()) {
-            val directory = pending.removeLast()
-            val listing = directory.listFiles()
-            if (listing == null) {
-                // null, not empty: the directory exists and we may not read it.
-                if (directory != root) unreadable.add(directory.absolutePath)
-                continue
-            }
-            for (child in listing) {
-                when {
-                    child.isDirectory -> {
-                        if (!skipDirectory(child.absolutePath) && !isSymbolicLink(child)) pending.addLast(child)
-                    }
-                    child.isFile -> {
-                        builder.add(child.absolutePath, child.length(), FileKind.of(child.name))
-                        seen++
-                        if (progressEvery > 0 && seen % progressEvery == 0) {
-                            onProgress(seen, builder.scannedBytes)
-                        }
-                    }
-                }
-            }
-        }
+        StorageWalk.visit(
+            root = root,
+            skipDirectory = skipDirectory,
+            onFile = { file ->
+                builder.add(file.absolutePath, file.length(), FileKind.of(file.name))
+                seen++
+                if (progressEvery > 0 && seen % progressEvery == 0) onProgress(seen, builder.scannedBytes)
+            },
+            onUnreadable = { directory -> unreadable.add(directory.absolutePath) },
+        )
         return ScanOutcome(builder.build(), unreadable.sorted(), now() - started)
     }
-
-    private fun isSymbolicLink(file: File): Boolean = Files.isSymbolicLink(file.toPath())
 }
 
 /** True for any `Android/data` or `Android/obb` directory, at any depth. */

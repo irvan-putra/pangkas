@@ -24,22 +24,25 @@ import java.util.concurrent.Executors
  */
 open class MainActivity : Activity() {
 
-    private enum class Screen { HOME, FOLDER, APPS, SET_ASIDE }
+    private enum class Screen { WALK, HOME, FOLDER, APPS, SET_ASIDE }
 
     private val worker = Executors.newSingleThreadExecutor()
 
     private lateinit var title: TextView
+    private lateinit var nav: android.widget.Button
     private lateinit var subtitle: TextView
     private lateinit var status: TextView
     private lateinit var body: LinearLayout
     private lateinit var actions: LinearLayout
     private lateinit var setAside: PangkasFolder
 
-    private var screen = Screen.HOME
+    private var screen = Screen.WALK
     private var folderPath: String? = null
     private var outcome: ScanOutcome? = null
     private var usage: AppUsageResult? = null
     private var scanning = false
+    private var walk: Walk? = null
+    private var collecting = false
     private var stale = false
     private val selected = LinkedHashSet<String>()
 
@@ -53,6 +56,7 @@ open class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (allFilesGranted() && walk == null && !collecting) startWalk()
         if (allFilesGranted() && outcome == null && !scanning) startScan()
         render()
     }
@@ -82,7 +86,15 @@ open class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(0, Views.dp(this@MainActivity, 8), 0, Views.dp(this@MainActivity, 10))
         }
-        root.addView(title)
+        // Navigation belongs in the header with the title, not floating between content blocks.
+        val headerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        headerRow.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        nav = Views.button(this, "← Back") { }.apply { visibility = View.GONE }
+        headerRow.addView(nav)
+        root.addView(headerRow)
         root.addView(subtitle)
         root.addView(status)
         root.addView(scroller, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -106,6 +118,22 @@ open class MainActivity : Activity() {
                 outcome = result
                 stale = false
                 selected.clear()
+                render()
+            }
+        }
+    }
+
+    /** Collects what the walk offers, off the main thread. */
+    private fun startWalk() {
+        val root = primaryRoot() ?: return
+        collecting = true
+        status.text = "Looking for the biggest things on the phone…"
+        worker.execute {
+            val candidates = Walk.collect(root)
+            val ordered = Walk.arrange(candidates, ORDER)
+            runOnUiThread {
+                collecting = false
+                walk = Walk(ordered)
                 render()
             }
         }
@@ -135,6 +163,7 @@ open class MainActivity : Activity() {
     private fun render() {
         body.removeAllViews()
         actions.removeAllViews()
+        nav.visibility = View.GONE
         if (!allFilesGranted()) {
             subtitle.text = "needs access to your files"
             status.text = ""
@@ -142,6 +171,7 @@ open class MainActivity : Activity() {
             return
         }
         when (screen) {
+            Screen.WALK -> renderWalk()
             Screen.HOME -> renderHome()
             Screen.FOLDER -> renderFolder(folderPath ?: return renderHome())
             Screen.APPS -> renderApps()
@@ -156,6 +186,94 @@ open class MainActivity : Activity() {
             startActivity(StorageAccess.allFilesIntent(this))
         }, topMargin(14))
         body.addView(Views.text(this, "Android keeps two of these. All-files access lets pangkas see files. Usage access, asked for later on the Apps screen, lets it read Android's own per-app sizes.", 13f, Views.MUTED), topMargin(10))
+    }
+
+    private fun renderWalk() {
+        subtitle.text = "one thing at a time"
+        val session = walk
+        if (session == null) {
+            status.text = if (collecting) status.text else "Nothing to walk through yet."
+            body.addView(Views.button(this, "Start the walk") { startWalk() }, topMargin(8))
+            return
+        }
+        nav.visibility = View.VISIBLE
+        nav.text = "\u2190 Sizes"
+        nav.setOnClickListener {
+            screen = Screen.HOME
+            render()
+        }
+        val item = session.current()
+        if (session.finished || item == null) {
+            renderWalkSummary(session)
+            return
+        }
+        status.text = "${session.position + 1} of ${session.total} · ${session.letGoCount} let go, ${Bytes.format(session.letGoBytes)}"
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, Views.dp(this@MainActivity, 26), 0, 0)
+        }
+        card.addView(Views.text(this, item.kind.label.lowercase().removeSuffix("s"), 13f, Views.MUTED))
+        card.addView(Views.text(this, item.name, 22f, Views.INK, bold = true), topMargin(6))
+        card.addView(Views.text(this, Bytes.format(item.sizeBytes), 34f, Views.ACCENT, bold = true), topMargin(10))
+        card.addView(Views.text(this, File(item.path).parent ?: item.path, 12.5f, Views.MUTED), topMargin(10))
+        card.addView(
+            Views.text(
+                this,
+                DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(item.modifiedAtMillis)),
+                12.5f,
+                Views.MUTED,
+            ),
+            topMargin(2),
+        )
+        body.addView(card)
+
+        actions.addView(Views.text(this, "Letting go moves it to the Pangkas folder. Nothing is deleted.", 12f, Views.MUTED))
+        actions.addView(
+            buttonRow(
+                Views.button(this, "Keep it") { session.keep(); render() },
+                Views.button(this, "Let it go") { letGo(item) },
+            ),
+            topMargin(4),
+        )
+    }
+
+    private fun renderWalkSummary(session: Walk) {
+        status.text = "that is the end of the walk"
+        body.addView(Views.text(this, "Done.", 22f, Views.INK, bold = true), topMargin(20))
+        body.addView(
+            Views.text(this, "${session.letGoCount} let go, ${Bytes.format(session.letGoBytes)}. ${session.keptCount} kept.", 16f),
+            topMargin(10),
+        )
+        body.addView(
+            Views.text(
+                this,
+                "Nothing has been deleted. To get that space back, open the Pangkas folder in your file app and delete what is in it.",
+                14f,
+            ),
+            topMargin(12),
+        )
+        body.addView(Views.text(this, setAside.folder.absolutePath, 13f, Views.INK).apply { setTextIsSelectable(true) }, topMargin(6))
+        actions.addView(buttonRow(Views.button(this, "Walk again") { walk = null; startWalk(); render() }), topMargin(4))
+    }
+
+    private fun letGo(item: WalkCandidate) {
+        val session = walk ?: return
+        actions.removeAllViews()
+        actions.addView(Views.text(this, "Moving ${item.name}\u2026", 13f, Views.MUTED))
+        worker.execute {
+            val moved = try {
+                setAside.move(File(item.path))
+                true
+            } catch (error: Exception) {
+                false
+            }
+            runOnUiThread {
+                session.letGo(moved)
+                stale = true
+                if (!moved) Toast.makeText(this, "Could not move ${item.name}", Toast.LENGTH_LONG).show()
+                render()
+            }
+        }
     }
 
     private fun renderHome() {
@@ -186,6 +304,7 @@ open class MainActivity : Activity() {
         }
 
         body.addView(buttonRow(
+            Views.button(this, "Walk") { screen = Screen.WALK; render() },
             Views.button(this, "Rescan") { startScan() },
             Views.button(this, "Apps") { screen = Screen.APPS; render() },
             Views.button(this, "Pangkas folder") { screen = Screen.SET_ASIDE; render() },
@@ -216,13 +335,17 @@ open class MainActivity : Activity() {
         val folder = tree?.folder(path)
         subtitle.text = folder?.let { "${files(it.fileCount)}, ${Bytes.format(it.totalBytes)}" } ?: path
         status.text = tree?.root?.let { root -> path.removePrefix(root.path).trim('/').ifEmpty { root.name } } ?: path
-        val crumbs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        crumbs.addView(Views.button(this, "← Up") {
+        nav.visibility = View.VISIBLE
+        nav.text = "← Up"
+        nav.setOnClickListener {
             val parent = File(path).parent
-            if (parent == null || tree == null || !parent.startsWith(tree.root.path)) screen = Screen.HOME else open(parent)
-            render()
-        })
-        body.addView(crumbs)
+            if (parent == null || tree == null || !parent.startsWith(tree.root.path)) {
+                screen = Screen.HOME
+                render()
+            } else {
+                open(parent)
+            }
+        }
         if (folder == null) {
             body.addView(Views.text(this, "That folder is not in the last scan.", 14f, Views.MUTED), topMargin(10))
             return
@@ -329,7 +452,12 @@ open class MainActivity : Activity() {
             Views.text(this, setAside.folder.absolutePath, 13f, Views.INK).apply { setTextIsSelectable(true) },
             topMargin(6),
         )
-        body.addView(buttonRow(Views.button(this, "Back") { screen = Screen.HOME; render() }), topMargin(10))
+        nav.visibility = View.VISIBLE
+        nav.text = "← Back"
+        nav.setOnClickListener {
+            screen = Screen.HOME
+            render()
+        }
         if (entries.isEmpty()) {
             body.addView(Views.text(this, "Nothing has been moved here yet.", 15f, Views.MUTED), topMargin(8))
             return
@@ -403,6 +531,9 @@ open class MainActivity : Activity() {
         if (file.isDirectory) file.walkTopDown().filter { it.isFile }.sumOf { it.length() } else file.length()
 
     // ---- small helpers -----------------------------------------------------------------
+
+    /** Which order the walk runs in. One constant, so his answer changes one line. */
+    private val ORDER = WalkOrder.KIND
 
     private fun files(count: Int): String = if (count == 1) "1 file" else "$count files"
 
