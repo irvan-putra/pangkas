@@ -32,6 +32,7 @@ open class MainActivity : Activity() {
     private lateinit var subtitle: TextView
     private lateinit var status: TextView
     private lateinit var body: LinearLayout
+    private lateinit var actions: LinearLayout
     private lateinit var setAside: PangkasFolder
 
     private var screen = Screen.HOME
@@ -75,10 +76,17 @@ open class MainActivity : Activity() {
         }
         body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val scroller = ScrollView(this).apply { addView(body) }
+        // The action bar stays at the bottom, above the system navigation, so acting on a choice
+        // never means scrolling back up a long list.
+        actions = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, Views.dp(this@MainActivity, 8), 0, Views.dp(this@MainActivity, 10))
+        }
         root.addView(title)
         root.addView(subtitle)
         root.addView(status)
         root.addView(scroller, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        root.addView(actions)
         return root
     }
 
@@ -126,6 +134,7 @@ open class MainActivity : Activity() {
 
     private fun render() {
         body.removeAllViews()
+        actions.removeAllViews()
         if (!allFilesGranted()) {
             subtitle.text = "needs access to your files"
             status.text = ""
@@ -220,12 +229,23 @@ open class MainActivity : Activity() {
         }
 
         val chosen = selected.size
-        val actionRow = buttonRow(
-            Views.button(this, if (chosen > 0) "Move ($chosen)" else "Move") { confirmMove() }.apply { isEnabled = chosen > 0 },
-            Views.button(this, "Clear") { selected.clear(); render() }.apply { isEnabled = chosen > 0 },
+        val chosenBytes = selected.sumOf { setAside.sizeOf(File(it)) }
+        actions.addView(
+            Views.text(
+                this,
+                if (chosen == 0) "Nothing chosen yet" else "$chosen chosen, ${Bytes.format(chosenBytes)}",
+                13f,
+                if (chosen == 0) Views.MUTED else Views.INK,
+                bold = chosen > 0,
+            ),
         )
-        body.addView(Views.text(this, if (chosen == 0) "Nothing chosen yet" else "$chosen chosen", 13f, Views.MUTED), topMargin(12))
-        body.addView(actionRow, topMargin(4))
+        actions.addView(
+            buttonRow(
+                Views.button(this, if (chosen > 0) "Move ($chosen)" else "Move") { confirmMove() }.apply { isEnabled = chosen > 0 },
+                Views.button(this, "Clear") { selected.clear(); render() }.apply { isEnabled = chosen > 0 },
+            ),
+            topMargin(4),
+        )
 
         for (child in folder.children.sortedByDescending { it.totalBytes }) {
             body.addView(
@@ -297,7 +317,7 @@ open class MainActivity : Activity() {
         subtitle.text = "what you have decided to let go of"
         val entries = setAside.entries()
         val bytes = entries.sumOf { it.sizeBytes }
-        status.text = "${entries.size} items, ${Bytes.format(bytes)} still on the phone"
+        status.text = "${items(entries.size)}, ${Bytes.format(bytes)} still on the phone"
         body.addView(
             Views.text(
                 this,
@@ -385,6 +405,8 @@ open class MainActivity : Activity() {
     // ---- small helpers -----------------------------------------------------------------
 
     private fun files(count: Int): String = if (count == 1) "1 file" else "$count files"
+
+    private fun items(count: Int): String = if (count == 1) "1 item" else "$count items"
 
     private fun section(label: String) {
         body.addView(Views.text(this, label, 13f, Views.MUTED, bold = true).apply {

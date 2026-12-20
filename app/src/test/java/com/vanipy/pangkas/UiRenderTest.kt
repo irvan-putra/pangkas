@@ -6,6 +6,8 @@ import android.os.Environment
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Button
+import android.widget.CheckBox
 import android.widget.TextView
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -15,6 +17,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowAlertDialog
 import java.io.File
 import java.io.FileOutputStream
 
@@ -67,6 +70,26 @@ class UiRenderTest {
         return false
     }
 
+    private fun find(view: View, match: (View) -> Boolean): View? {
+        if (match(view)) return view
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) find(view.getChildAt(index), match)?.let { return it }
+        }
+        return null
+    }
+
+    private fun tickFirstCheckbox(view: View): Boolean {
+        val box = find(view) { it is CheckBox } as? CheckBox ?: return false
+        box.performClick()
+        return true
+    }
+
+    private fun clickButton(view: View, label: String): Boolean {
+        val button = find(view) { it is Button && it.text.toString().startsWith(label) } as? Button ?: return false
+        button.performClick()
+        return true
+    }
+
     private fun idle(millis: Long) {
         val until = System.currentTimeMillis() + millis
         while (System.currentTimeMillis() < until) {
@@ -105,7 +128,19 @@ class UiRenderTest {
 
         assertTrue("DCIM row was not found", clickRow(activity.window.decorView, "DCIM"))
         idle(300)
+        assertTrue("no checkbox to tick", tickFirstCheckbox(activity.window.decorView))
+        idle(200)
         val folder = render(activity.window.decorView, "folder.png")
         assertTrue("folder screen was not rendered", folder.length() > 0)
+
+        // The same move the app makes, driven through the UI, so the folder screen shows a real one.
+        assertTrue("Move button was not found", clickButton(activity.window.decorView, "Move"))
+        idle(200)
+        val dialog = ShadowAlertDialog.getLatestAlertDialog()
+        assertTrue("no confirmation dialog appeared", dialog != null)
+        dialog!!.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick()
+        idle(2_000)
+        val moved = render(activity.window.decorView, "pangkas-folder.png")
+        assertTrue("the Pangkas folder screen was not rendered", moved.length() > 0)
     }
 }
