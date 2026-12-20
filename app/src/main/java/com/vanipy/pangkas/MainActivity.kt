@@ -332,10 +332,8 @@ open class MainActivity : Activity() {
         }
         val root = primaryRoot()
         val total = result.tree.totalBytes
-        status.text = buildString {
-            append("${files(result.tree.fileCount)} in ${Bytes.format(total)}, scanned in ${result.elapsedMillis / 1000.0} s")
-            if (stale) append(" · storage changed since, rescan")
-        }
+        val report = ScanReport.from(result)
+        status.text = report.summary + if (stale) " · storage changed since, rescan" else ""
 
         val stat = root?.let { StatFs(it.path) }
         if (stat != null && stat.totalBytes > 0) {
@@ -379,11 +377,11 @@ open class MainActivity : Activity() {
 
         renderMessagingApps(root)
 
-        if (result.unreadable.isNotEmpty()) {
-            section("Could not read")
-            body.addView(Views.text(this, "${result.unreadable.size} folders refused to open. The biggest are usually other apps' private folders, which Android closes to every app; their size is on the Apps screen.", 13f, Views.MUTED))
+        section("What this scan could not see")
+        for (note in report.notes()) {
+            body.addView(Views.text(this, note, 12.5f, Views.MUTED), topMargin(2))
         }
-        body.addView(Views.text(this, "Android's own per-app storage is measured separately on the Apps screen, because a file scan is not allowed inside Android/data.", 13f, Views.MUTED), topMargin(16))
+
     }
 
     /** The messaging apps that hide their files, with what can honestly be seen of each. */
