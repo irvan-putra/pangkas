@@ -252,6 +252,18 @@ open class MainActivity : Activity() {
         )
     }
 
+    /** Hands one file to another app: the share sheet only, no account and no Drive API. */
+    private fun share(file: File) {
+        val uri = PangkasProvider.uriFor(this, file)
+        val type = contentResolver.getType(uri) ?: "application/octet-stream"
+        val send = Intent(Intent.ACTION_SEND).apply {
+            this.type = type
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(Intent.createChooser(send, "Send ${file.name}"))
+    }
+
     /** Loads the picture off the main thread; a slow video frame must not freeze the walk. */
     private fun loadPreview(item: WalkCandidate, image: ImageView, note: TextView) {
         val token = previewToken
@@ -357,11 +369,60 @@ open class MainActivity : Activity() {
             body.addView(row)
         }
 
+        renderMessagingApps(root)
+
         if (result.unreadable.isNotEmpty()) {
             section("Could not read")
             body.addView(Views.text(this, "${result.unreadable.size} folders refused to open. The biggest are usually other apps' private folders, which Android closes to every app; their size is on the Apps screen.", 13f, Views.MUTED))
         }
         body.addView(Views.text(this, "Android's own per-app storage is measured separately on the Apps screen, because a file scan is not allowed inside Android/data.", 13f, Views.MUTED), topMargin(16))
+    }
+
+    /** The messaging apps that hide their files, with what can honestly be seen of each. */
+    private fun renderMessagingApps(root: File?) {
+        if (root == null) return
+        val present = MessagingApps.present(
+            installed = { packageName -> isInstalled(packageName) },
+            folderExists = { path -> File(root, path).exists() },
+        )
+        if (present.isEmpty()) return
+        section("Messaging apps")
+        val tree = outcome?.tree
+        for (app in present) {
+            val folder = MessagingApps.folderFor(root, app)
+            if (app.readable && folder != null) {
+                val bytes = tree?.folder(folder.absolutePath)?.totalBytes
+                val row = Views.statRow(
+                    this,
+                    app.label,
+                    if (bytes == null) "media folder" else "media folder",
+                    if (bytes == null) "" else Bytes.format(bytes),
+                    null,
+                )
+                row.setOnClickListener { open(folder.absolutePath) }
+                body.addView(row)
+            } else {
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(0, Views.dp(this@MainActivity, 10), 0, Views.dp(this@MainActivity, 6))
+                }
+                row.addView(Views.text(this, app.label, 15f))
+                row.addView(
+                    Views.text(this, "Android closes this app's folder to every app, even with all-files access, so its files cannot be listed here.", 12.5f, Views.MUTED),
+                )
+                row.addView(Views.button(this, "Open ${app.label} storage") {
+                    startActivity(StorageAccess.appInfoIntent(this, app.packageName))
+                })
+                body.addView(row)
+            }
+        }
+    }
+
+    private fun isInstalled(packageName: String): Boolean = try {
+        packageManager.getPackageInfo(packageName, 0)
+        true
+    } catch (missing: android.content.pm.PackageManager.NameNotFoundException) {
+        false
     }
 
     private fun renderFolder(path: String) {
@@ -504,6 +565,11 @@ open class MainActivity : Activity() {
             }
             row.addView(Views.text(this, entry.file.name, 15f))
             row.addView(Views.text(this, "${Bytes.format(entry.sizeBytes)} · ${format.format(Date(entry.movedAtMillis))}", 12f, Views.MUTED))
+            if (entry.file.isFile) {
+                row.addView(Views.button(this, "Share") { share(entry.file) })
+            } else {
+                row.addView(Views.text(this, "A folder cannot go through the share sheet. Share the files inside it, or upload it from Drive.", 12f, Views.MUTED))
+            }
             body.addView(row)
         }
     }
@@ -579,12 +645,18 @@ open class MainActivity : Activity() {
         })
     }
 
-    private fun buttonRow(vararg buttons: View): LinearLayout =
-        LinearLayout(this).apply {
+    /** One row of buttons that scrolls sideways rather than squeezing a label onto three lines. */
+    private fun buttonRow(vararg buttons: View): View {
+        val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.START
             for (button in buttons) addView(button)
         }
+        return android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(row)
+        }
+    }
 
     private fun topMargin(dp: Int): LinearLayout.LayoutParams =
         LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {

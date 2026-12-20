@@ -133,6 +133,8 @@ class UiRenderTest {
         put("WhatsApp/Media/WhatsApp Video/clip.mp4", 40_000_000)
         put("Music/song.mp3", 6_000_000)
         put("Documents/notes.txt", 12_000)
+        // A messaging app's media folder, so the named entry has something real to show.
+        put("Android/media/com.whatsapp/WhatsApp Media/Images/w1.jpg", 3_000_000)
 
         val activity = Robolectric.buildActivity(GrantedMainActivity::class.java).setup().get()
         idle(3_000)
@@ -148,6 +150,12 @@ class UiRenderTest {
         idle(500)
         val home = render(activity.window.decorView, "home.png")
         assertTrue("home screen was not rendered", home.length() > 0)
+
+        val scroller = find(activity.window.decorView) { it is android.widget.ScrollView } as? android.widget.ScrollView
+        scroller?.fullScroll(View.FOCUS_DOWN)
+        idle(200)
+        val bottom = render(activity.window.decorView, "home-bottom.png")
+        assertTrue("the bottom of the scan was not rendered", bottom.length() > 0)
 
         assertTrue("DCIM row was not found", clickRow(activity.window.decorView, "DCIM"))
         idle(300)
