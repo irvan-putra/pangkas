@@ -9,6 +9,7 @@ import android.os.StatFs
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -43,6 +44,7 @@ open class MainActivity : Activity() {
     private var scanning = false
     private var walk: Walk? = null
     private var collecting = false
+    private var previewToken = 0
     private var stale = false
     private val selected = LinkedHashSet<String>()
 
@@ -164,6 +166,7 @@ open class MainActivity : Activity() {
         body.removeAllViews()
         actions.removeAllViews()
         nav.visibility = View.GONE
+        previewToken++
         if (!allFilesGranted()) {
             subtitle.text = "needs access to your files"
             status.text = ""
@@ -214,7 +217,19 @@ open class MainActivity : Activity() {
         }
         card.addView(Views.text(this, item.kind.label.lowercase().removeSuffix("s"), 13f, Views.MUTED))
         card.addView(Views.text(this, item.name, 22f, Views.INK, bold = true), topMargin(6))
+        var previewNote: TextView? = null
+        if (PreviewLoader.wantsPreview(item.kind)) {
+            val image = ImageView(this).apply {
+                adjustViewBounds = true
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                maxHeight = (resources.displayMetrics.heightPixels * 0.42).toInt()
+            }
+            card.addView(image, topMargin(12))
+            previewNote = Views.text(this, "", 12.5f, Views.MUTED)
+            loadPreview(item, image, previewNote)
+        }
         card.addView(Views.text(this, Bytes.format(item.sizeBytes), 34f, Views.ACCENT, bold = true), topMargin(10))
+        previewNote?.let { card.addView(it, topMargin(4)) }
         card.addView(Views.text(this, File(item.path).parent ?: item.path, 12.5f, Views.MUTED), topMargin(10))
         card.addView(
             Views.text(
@@ -235,6 +250,25 @@ open class MainActivity : Activity() {
             ),
             topMargin(4),
         )
+    }
+
+    /** Loads the picture off the main thread; a slow video frame must not freeze the walk. */
+    private fun loadPreview(item: WalkCandidate, image: ImageView, note: TextView) {
+        val token = previewToken
+        worker.execute {
+            val result = PreviewLoader().load(File(item.path), item.kind)
+            runOnUiThread {
+                if (token != previewToken) return@runOnUiThread
+                val bitmap = result.bitmap
+                if (bitmap != null) {
+                    image.setImageBitmap(bitmap)
+                    note.visibility = View.GONE
+                } else {
+                    image.visibility = View.GONE
+                    note.text = result.note ?: "no preview for this file"
+                }
+            }
+        }
     }
 
     private fun renderWalkSummary(session: Walk) {

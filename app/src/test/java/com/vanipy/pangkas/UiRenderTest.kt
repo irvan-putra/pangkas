@@ -2,6 +2,8 @@ package com.vanipy.pangkas
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import android.os.Environment
 import android.os.Looper
 import android.view.View
@@ -114,7 +116,18 @@ class UiRenderTest {
             file.parentFile.mkdirs()
             file.writeBytes(ByteArray(bytes))
         }
-        put("DCIM/Camera/IMG_0001.jpg", 4_000_000)
+        // A real JPEG, so the walk's preview path is exercised rather than a decode failure.
+        run {
+            val photo = Bitmap.createBitmap(1200, 900, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(photo)
+            val paint = Paint().apply { color = Color.rgb(30, 90, 160) }
+            canvas.drawRect(0f, 0f, 1200f, 900f, paint)
+            paint.color = Color.rgb(240, 200, 60)
+            canvas.drawCircle(600f, 450f, 260f, paint)
+            val file = File(root, "DCIM/Camera/IMG_0001.jpg")
+            file.parentFile.mkdirs()
+            FileOutputStream(file).use { photo.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+        }
         put("DCIM/Camera/VID_0002.mp4", 90_000_000)
         put("Download/lease.pdf", 2_500_000)
         put("WhatsApp/Media/WhatsApp Video/clip.mp4", 40_000_000)
@@ -125,6 +138,11 @@ class UiRenderTest {
         idle(3_000)
         val walk = render(activity.window.decorView, "walk.png")
         assertTrue("the walk screen was not rendered", walk.length() > 0)
+
+        assertTrue("Keep it was not found", clickButton(activity.window.decorView, "Keep it"))
+        idle(1_500)
+        val video = render(activity.window.decorView, "walk-video.png")
+        assertTrue("the second walk item was not rendered", video.length() > 0)
 
         assertTrue("no way into the sizes view", clickButton(activity.window.decorView, "← Sizes"))
         idle(500)
