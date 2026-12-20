@@ -1,0 +1,13 @@
+name: patuh consistency gate
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-gate:
+    uses: irvan-putra/patuh/.github/workflows/release-gate.yml@59d5e7e8dd16936812bf8ab19af212eecaec5dd2
+    with:
+      app: pangkas
+      published: false

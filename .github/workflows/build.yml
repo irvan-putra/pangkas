@@ -1,0 +1,58 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  consistency:
+    uses: irvan-putra/patuh/.github/workflows/release-gate.yml@59d5e7e8dd16936812bf8ab19af212eecaec5dd2
+    with:
+      app: pangkas
+      published: false
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: launcher icon matches its generator
+        run: |
+          pip install pillow==12.3.0
+          python tools/badge_icon.py --check
+      - name: unit tests
+        run: gradle testDebugUnitTest --no-daemon --max-workers=1
+      - name: Android Lint
+        run: gradle lintDebug --no-daemon --max-workers=1
+      - name: debug APK
+        run: gradle assembleDebug --no-daemon --max-workers=1
+      - name: upload the APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: pangkas-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+      - name: upload the rendered screens
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pangkas-screens
+          path: app/build/outputs/ui/*.png
+      - name: log what failed
+        if: failure()
+        run: |
+          cat app/build/reports/lint-results-debug.txt 2>/dev/null || true
+          cat app/build/test-results/testDebugUnitTest/*.xml 2>/dev/null || true
