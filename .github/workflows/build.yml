@@ -9,13 +9,9 @@ on:
 permissions:
   contents: read
 
+# The consistency gate lives in patuh-gate.yml, once: running it in two workflows would only
+# report the same failure twice.
 jobs:
-  consistency:
-    uses: irvan-putra/patuh/.github/workflows/release-gate.yml@59d5e7e8dd16936812bf8ab19af212eecaec5dd2
-    with:
-      app: pangkas
-      published: false
-
   test:
     runs-on: ubuntu-latest
     steps:
