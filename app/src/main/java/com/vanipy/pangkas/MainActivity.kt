@@ -349,12 +349,15 @@ open class MainActivity : Activity() {
             body.addView(card)
         }
 
-        body.addView(buttonRow(
-            Views.button(this, "Walk") { screen = Screen.WALK; render() },
-            Views.button(this, "Rescan") { startScan() },
-            Views.button(this, "Apps") { screen = Screen.APPS; render() },
-            Views.button(this, "Pangkas folder") { screen = Screen.SET_ASIDE; render() },
-        ), topMargin(12))
+        body.addView(
+            evenButtonRow(
+                Views.button(this, "Walk") { screen = Screen.WALK; render() },
+                Views.button(this, "Rescan") { startScan() },
+                Views.button(this, "Apps") { screen = Screen.APPS; render() },
+                Views.button(this, "Folder") { screen = Screen.SET_ASIDE; render() },
+            ),
+            topMargin(12),
+        )
 
         section("By type")
         for (kind in FileKind.entries) {
@@ -363,11 +366,16 @@ open class MainActivity : Activity() {
         }
 
         section("Folders, biggest first")
-        for (folder in result.tree.topLevel().take(25)) {
+        for (folder in result.tree.topLevel().filterNot { it.name == "Android" }.take(25)) {
             val row = Views.statRow(this, folder.name, files(folder.fileCount), Bytes.format(folder.totalBytes), Bytes.fraction(folder.totalBytes, total))
             row.setOnClickListener { open(folder.path) }
             body.addView(row)
         }
+
+        body.addView(
+            Views.text(this, "The Android folder is left out above: its readable parts are named under Messaging apps, and its unreadable parts are measured on the Apps screen.", 12.5f, Views.MUTED),
+            topMargin(10),
+        )
 
         renderMessagingApps(root)
 
@@ -645,18 +653,28 @@ open class MainActivity : Activity() {
         })
     }
 
-    /** One row of buttons that scrolls sideways rather than squeezing a label onto three lines. */
-    private fun buttonRow(vararg buttons: View): View {
-        val row = LinearLayout(this).apply {
+    /** Buttons that share the width equally and keep their labels on one line at phone width. */
+    private fun evenButtonRow(vararg buttons: View): View =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.START
+            for (button in buttons) {
+                (button as android.widget.Button).apply {
+                    textSize = 13f
+                    minWidth = 0
+                    minimumWidth = 0
+                    setPadding(Views.dp(this@MainActivity, 4), paddingTop, Views.dp(this@MainActivity, 4), paddingBottom)
+                }
+                addView(button, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            }
+        }
+
+    private fun buttonRow(vararg buttons: View): View =
+        LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.START
             for (button in buttons) addView(button)
         }
-        return android.widget.HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(row)
-        }
-    }
 
     private fun topMargin(dp: Int): LinearLayout.LayoutParams =
         LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
