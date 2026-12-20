@@ -24,7 +24,7 @@ import java.util.concurrent.Executors
  */
 open class MainActivity : Activity() {
 
-    private enum class Screen { HOME, FOLDER, APPS, TRASH }
+    private enum class Screen { HOME, FOLDER, APPS, SET_ASIDE }
 
     private val worker = Executors.newSingleThreadExecutor()
 
@@ -32,7 +32,7 @@ open class MainActivity : Activity() {
     private lateinit var subtitle: TextView
     private lateinit var status: TextView
     private lateinit var body: LinearLayout
-    private lateinit var trash: FileTrash
+    private lateinit var setAside: PangkasFolder
 
     private var screen = Screen.HOME
     private var folderPath: String? = null
@@ -44,7 +44,8 @@ open class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        trash = FileTrash(trashDirs(), TrashLog(File(filesDir, "trash.log")))
+        val root = primaryRoot() ?: File("/storage/emulated/0")
+        setAside = PangkasFolder(File(root, PangkasFolder.FOLDER_NAME))
         setContentView(buildShell())
         render()
     }
@@ -121,11 +122,6 @@ open class MainActivity : Activity() {
 
     protected open fun usageGranted(): Boolean = StorageAccess.hasUsageAccess(this)
 
-    private fun trashDirs(): List<File> {
-        val dirs = getExternalFilesDirs("trash").mapNotNull { it }
-        return if (dirs.isEmpty()) listOf(File(filesDir, "trash")) else dirs
-    }
-
     // ---- render ------------------------------------------------------------------------
 
     private fun render() {
@@ -140,7 +136,7 @@ open class MainActivity : Activity() {
             Screen.HOME -> renderHome()
             Screen.FOLDER -> renderFolder(folderPath ?: return renderHome())
             Screen.APPS -> renderApps()
-            Screen.TRASH -> renderTrash()
+            Screen.SET_ASIDE -> renderSetAside()
         }
     }
 
@@ -183,7 +179,7 @@ open class MainActivity : Activity() {
         body.addView(buttonRow(
             Views.button(this, "Rescan") { startScan() },
             Views.button(this, "Apps") { screen = Screen.APPS; render() },
-            Views.button(this, "Trash (${trash.entries().size})") { screen = Screen.TRASH; render() },
+            Views.button(this, "Pangkas folder") { screen = Screen.SET_ASIDE; render() },
         ), topMargin(12))
 
         section("By type")
@@ -225,8 +221,7 @@ open class MainActivity : Activity() {
 
         val chosen = selected.size
         val actionRow = buttonRow(
-            Views.button(this, if (chosen > 0) "Trash ($chosen)" else "Trash") { confirmTrash() }.apply { isEnabled = chosen > 0 },
-            Views.button(this, if (chosen > 0) "Delete ($chosen)" else "Delete") { confirmDelete() }.apply { isEnabled = chosen > 0 },
+            Views.button(this, if (chosen > 0) "Move ($chosen)" else "Move") { confirmMove() }.apply { isEnabled = chosen > 0 },
             Views.button(this, "Clear") { selected.clear(); render() }.apply { isEnabled = chosen > 0 },
         )
         body.addView(Views.text(this, if (chosen == 0) "Nothing chosen yet" else "$chosen chosen", 13f, Views.MUTED), topMargin(12))
@@ -298,29 +293,35 @@ open class MainActivity : Activity() {
         body.addView(Views.text(this, "Tap an app to open its own storage screen, where Android lets you clear its cache.", 12.5f, Views.MUTED), topMargin(10))
     }
 
-    private fun renderTrash() {
-        subtitle.text = "kept on the phone until you empty it"
-        val entries = trash.entries()
+    private fun renderSetAside() {
+        subtitle.text = "what you have decided to let go of"
+        val entries = setAside.entries()
         val bytes = entries.sumOf { it.sizeBytes }
         status.text = "${entries.size} items, ${Bytes.format(bytes)} still on the phone"
+        body.addView(
+            Views.text(
+                this,
+                "Pangkas cannot delete anything. To get this space back, open the folder below in your file app and delete what is in it. To keep something after all, move it back out of that folder.",
+                14f,
+            ),
+        )
+        body.addView(
+            Views.text(this, setAside.folder.absolutePath, 13f, Views.INK).apply { setTextIsSelectable(true) },
+            topMargin(6),
+        )
+        body.addView(buttonRow(Views.button(this, "Back") { screen = Screen.HOME; render() }), topMargin(10))
         if (entries.isEmpty()) {
-            body.addView(Views.text(this, "The trash is empty.", 15f, Views.MUTED))
+            body.addView(Views.text(this, "Nothing has been moved here yet.", 15f, Views.MUTED), topMargin(8))
             return
         }
-        body.addView(Views.text(this, "Nothing here has given your space back yet. Emptying the trash is the step that does, and it cannot be undone.", 14f))
-        body.addView(buttonRow(
-            Views.button(this, "Empty trash (${Bytes.format(bytes)})") { confirmEmpty() },
-            Views.button(this, "Back") { screen = Screen.HOME; render() },
-        ), topMargin(10))
         val format = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
-        for (entry in entries.sortedByDescending { it.trashedAtMillis }) {
+        for (entry in entries) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(0, Views.dp(this@MainActivity, 8), 0, Views.dp(this@MainActivity, 8))
             }
-            row.addView(Views.text(this, File(entry.originalPath).name, 15f))
-            row.addView(Views.text(this, "${Bytes.format(entry.sizeBytes)} · ${format.format(Date(entry.trashedAtMillis))} · ${entry.originalPath}", 12f, Views.MUTED))
-            row.addView(Views.button(this, "Put it back") { restore(entry) })
+            row.addView(Views.text(this, entry.file.name, 15f))
+            row.addView(Views.text(this, "${Bytes.format(entry.sizeBytes)} · ${format.format(Date(entry.movedAtMillis))}", 12f, Views.MUTED))
             body.addView(row)
         }
     }
@@ -338,26 +339,29 @@ open class MainActivity : Activity() {
         render()
     }
 
-    private fun confirmTrash() {
+    private fun confirmMove() {
         val paths = selected.toList()
         if (paths.isEmpty()) return
-        val bytes = paths.sumOf { sizeOf(File(it)) }
+        val bytes = paths.sumOf { setAside.sizeOf(File(it)) }
         AlertDialog.Builder(this)
-            .setTitle("Move ${paths.size} items to the trash?")
-            .setMessage("${Bytes.format(bytes)} stays on the phone until you empty the trash. You can put anything back from there.")
+            .setTitle("Move ${paths.size} items into the Pangkas folder?")
+            .setMessage(
+                "They go to ${setAside.folder.absolutePath}, and ${Bytes.format(bytes)} stays on the phone until you delete them in your file app. " +
+                    "Pangkas cannot delete anything, and nothing is overwritten: a name already there gets a number.",
+            )
             .setNegativeButton("Cancel", null)
-            .setPositiveButton("Move") { _, _ -> moveToTrash(paths) }
+            .setPositiveButton("Move") { _, _ -> moveToPangkas(paths) }
             .show()
     }
 
-    private fun moveToTrash(paths: List<String>) {
-        status.text = "Moving ${paths.size} items to the trash…"
+    private fun moveToPangkas(paths: List<String>) {
+        status.text = "Moving ${paths.size} items into the Pangkas folder…"
         worker.execute {
             var moved = 0
             val failures = ArrayList<String>()
             for (path in paths) {
                 try {
-                    trash.move(File(path), System.currentTimeMillis())
+                    setAside.move(File(path))
                     moved++
                 } catch (error: Exception) {
                     failures.add("${File(path).name}: ${error.message}")
@@ -366,75 +370,11 @@ open class MainActivity : Activity() {
             runOnUiThread {
                 selected.clear()
                 stale = true
-                screen = Screen.TRASH
+                screen = Screen.SET_ASIDE
                 render()
                 if (failures.isNotEmpty()) {
                     Toast.makeText(this, "$moved moved, ${failures.size} failed", Toast.LENGTH_LONG).show()
                 }
-            }
-        }
-    }
-
-    private fun confirmDelete() {
-        val paths = selected.toList()
-        if (paths.isEmpty()) return
-        val bytes = paths.sumOf { sizeOf(File(it)) }
-        AlertDialog.Builder(this)
-            .setTitle("Delete ${paths.size} items for good?")
-            .setMessage("${Bytes.format(bytes)} is freed immediately and this cannot be undone. The trash is the reversible choice.")
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Delete") { _, _ -> deleteNow(paths) }
-            .show()
-    }
-
-    private fun deleteNow(paths: List<String>) {
-        status.text = "Deleting…"
-        worker.execute {
-            var freed = 0L
-            var failed = 0
-            for (path in paths) {
-                val file = File(path)
-                val size = sizeOf(file)
-                val gone = if (file.isDirectory) file.deleteRecursively() else file.delete()
-                if (gone) freed += size else failed++
-            }
-            val freedBytes = freed
-            runOnUiThread {
-                selected.clear()
-                stale = true
-                Toast.makeText(this, "Freed ${Bytes.format(freedBytes)}${if (failed > 0) ", $failed failed" else ""}", Toast.LENGTH_LONG).show()
-                render()
-            }
-        }
-    }
-
-    private fun confirmEmpty() {
-        val entries = trash.entries()
-        val bytes = entries.sumOf { it.sizeBytes }
-        AlertDialog.Builder(this)
-            .setTitle("Empty the trash?")
-            .setMessage("This deletes ${entries.size} items (${Bytes.format(bytes)}) for good and frees that space now. It cannot be undone.")
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Empty") { _, _ ->
-                worker.execute {
-                    val result = trash.empty()
-                    runOnUiThread {
-                        stale = true
-                        Toast.makeText(this, "Freed ${Bytes.format(result.freedBytes)}", Toast.LENGTH_LONG).show()
-                        render()
-                    }
-                }
-            }
-            .show()
-    }
-
-    private fun restore(entry: TrashEntry) {
-        worker.execute {
-            val restored = trash.restore(entry)
-            runOnUiThread {
-                stale = true
-                if (!restored) Toast.makeText(this, "That item was already gone from the trash", Toast.LENGTH_LONG).show()
-                render()
             }
         }
     }

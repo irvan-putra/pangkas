@@ -1,8 +1,8 @@
 # pangkas
 
 _Pangkas_ is Indonesian for to trim. This is a storage scanner for one phone: it shows what is
-eating the space, by folder and by type, biggest first, and clears what you choose into a trash
-you can undo. AGPL-3.0.
+eating the space, by folder and by type, biggest first, and moves what you choose into one
+visible folder you empty yourself in your file app. AGPL-3.0.
 
 It has no internet permission at all, so nothing it reads can leave the phone.
 
@@ -18,19 +18,27 @@ The roadmap is [ROADMAP.md](ROADMAP.md): one line per item, each pointing at its
   app, largest first. Tap an app to open its own storage screen, where Android lets you clear
   its cache.
 
-## Clearing, and what "cleared" actually means
+## Moving things out, the Marie Kondo way
 
-Three actions, and they are not the same thing:
+There is one action: **Move**. It moves what you chose into a single visible folder at the top of
+your storage:
 
-- **Trash** moves the item into Pangkas's own trash on the same volume. That is a rename, so it
-  is instant, and anything in the trash can be put back. **The bytes stay on the phone.**
-- **Empty trash** deletes what is in there for good. That is the step that gives the space back,
-  and it cannot be undone.
-- **Delete** skips the trash and frees the space immediately, after a confirmation.
+    /storage/emulated/0/Pangkas
 
-So "in the trash" and "free" are two different numbers, and the app shows both instead of
-pretending the first is the second. On a phone that is short of space that difference is the
-whole point: trashing 2 GB does not give you 2 GB today.
+Pangkas never deletes anything. There is no delete button, no empty-trash button and no in-app
+restore, because the deletion is yours to make in your file app:
+
+- **To free the space**, open that folder in the system file app and delete what is in it.
+- **To change your mind**, move the item back out of that folder.
+- **Nothing is overwritten.** A name already in the folder gets a number, the way file apps do
+  (`photo.jpg`, `photo (2).jpg`).
+
+The app still shows two numbers, because they are not the same number: what is sitting in the
+Pangkas folder, and what is actually free. Moving a file there does not free a byte; it only
+decides. On a phone that is short of space, that difference is the whole point.
+
+A move inside one volume is a rename, so it needs no free space at all and is instant. The copy
+fallback only exists for an item on another volume, which this version does not scan.
 
 ## Two measurements, because Android keeps them apart
 
@@ -62,14 +70,13 @@ There is no `INTERNET` permission. There is no analytics, no account, no sync.
 - **`Android/data` and `Android/obb` of other apps cannot be read.** Not by this app, not by any
   app on Android 11 and later. Their size comes from the per-app measurement instead, and their
   contents can only be cleared from that app's own screen.
-- **The trash is Pangkas's own, not the system's.** Android's system trash covers media only and
-  holds the bytes for a system-defined period before deleting them, which is the opposite of what
-  you need when the phone is full. See issue
-  [#5](https://github.com/irvan-putra/pangkas/issues/5).
-- **The trash lives inside Pangkas's own app storage**, so uninstalling Pangkas deletes whatever
-  is still in it. Empty it or put things back first.
-- **Moving to the trash is instant only on the same volume.** An item on another volume is
-  copied, which needs room for the copy while the phone is already full.
+- **Pangkas cannot free space by itself.** It moves, and the deleting happens in your file app.
+  That is deliberate: one app that both measures and destroys is a worse trade than a folder you
+  can see.
+- **The Pangkas folder is yours, not the app's.** It is plain shared storage, so it survives
+  uninstalling Pangkas, and nothing in it disappears with the app.
+- **Media moved there can show up again in your gallery**, because the folder is ordinary shared
+  storage and the system indexes it. Pangkas cannot hide files from other apps.
 - **One volume is scanned**: the primary shared storage. An SD card is not scanned yet
   ([#1](https://github.com/irvan-putra/pangkas/issues/1)).
 - **Android 11 and up.** All-files access does not exist before that.
