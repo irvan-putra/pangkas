@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application") version "8.5.2"
     id("org.jetbrains.kotlin.android") version "2.0.20"
+    id("jacoco")
 }
 
 android {
@@ -18,6 +19,15 @@ android {
 
     buildFeatures {
         buildConfig = true
+    }
+
+    buildTypes {
+        debug {
+            // Every class the app ships is measured by the Robolectric tests: they run
+            // the framework views and the provider on the JVM, so there is no second
+            // half to run on an emulator and nothing to exclude from the figure.
+            enableUnitTestCoverage = true
+        }
     }
 
     lint {
@@ -57,4 +67,94 @@ kotlin {
 dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
+}
+
+jacoco {
+    toolVersion = "0.8.12"
+}
+
+// Every class the app ships, and nothing excluded.
+val appClasses = fileTree(layout.buildDirectory.dir("tmp/kotlin-classes/debug")) {
+    include("com/vanipy/pangkas/**")
+    exclude("**/BuildConfig.class", "**/R.class", "**/R$*.class")
+}
+
+val coverageData = fileTree(layout.buildDirectory) {
+    include("outputs/unit_test_code_coverage/**/testDebugUnitTest.exec")
+}
+
+// The check runs as its own task and coverageGate wraps it, because Gradle skips a
+// verification that has no execution data (NO-SOURCE) - a silent pass, which is exactly
+// what this gate exists to prevent.
+tasks.register<org.gradle.testing.jacoco.tasks.JacocoCoverageVerification>("coverageVerify") {
+    dependsOn("testDebugUnitTest")
+    classDirectories.setFrom(appClasses)
+    sourceDirectories.setFrom(files("src/main/java", "src/main/kotlin"))
+    executionData.setFrom(coverageData)
+    outputs.upToDateWhen { false }
+    outputs.cacheIf { false }
+    violationRules {
+        rule {
+            listOf("INSTRUCTION", "LINE", "BRANCH", "METHOD").forEach { name ->
+                limit {
+                    counter = name
+                    value = "COVEREDRATIO"
+                    minimum = "1.0".toBigDecimal()
+                }
+            }
+        }
+    }
+}
+
+tasks.register("coverageReportAll") {
+    dependsOn("coverageVerify")
+}
+
+tasks.register<org.gradle.testing.jacoco.tasks.JacocoReport>("coverageFigure") {
+    dependsOn("testDebugUnitTest")
+    classDirectories.setFrom(appClasses)
+    sourceDirectories.setFrom(files("src/main/java", "src/main/kotlin"))
+    executionData.setFrom(coverageData)
+    reports {
+        xml.required.set(true)
+        xml.outputLocation.set(layout.buildDirectory.file("reports/jacoco/coverageFigure/coverageFigure.xml"))
+    }
+    outputs.upToDateWhen { false }
+    doLast {
+        val file = layout.buildDirectory.file("reports/jacoco/coverageFigure/coverageFigure.xml").get().asFile
+        if (!file.exists()) {
+            logger.lifecycle("coverage: the gate wrote no report")
+            return@doLast
+        }
+        val factory = javax.xml.parsers.DocumentBuilderFactory.newInstance()
+        factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
+        val counters = factory.newDocumentBuilder().parse(file).getElementsByTagName("counter")
+        val wanted = listOf("INSTRUCTION", "LINE", "BRANCH", "METHOD")
+        val parts = mutableListOf<String>()
+        for (i in 0 until counters.length) {
+            val el = counters.item(i)
+            if (el.parentNode.nodeName != "report") continue
+            val type = el.attributes.getNamedItem("type").nodeValue
+            if (type !in wanted) continue
+            val missed = el.attributes.getNamedItem("missed").nodeValue.toInt()
+            val covered = el.attributes.getNamedItem("covered").nodeValue.toInt()
+            val total = missed + covered
+            val pct = if (total == 0) 100.0 else 100.0 * covered / total
+            parts.add(String.format("%s %d/%d %.2f%%", type, covered, total, pct))
+        }
+        logger.lifecycle("coverage: " + parts.joinToString(", "))
+    }
+}
+
+// The gate: fails when there is no coverage data at all, and fails when any measure is
+// short of every class covered. It prints the figure either way, so a verdict never
+// arrives without a number.
+tasks.register("coverageGate") {
+    dependsOn("coverageFigure")
+    doFirst {
+        if (coverageData.files.isEmpty()) {
+            throw GradleException("coverage: no execution data; the tests wrote no coverage to measure")
+        }
+    }
+    finalizedBy("coverageVerify")
 }
