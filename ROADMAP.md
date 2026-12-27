@@ -18,3 +18,4 @@ Ideas and gaps, one line each, each pointing at its issue. Built work is in the 
   [#7](https://github.com/irvan-putra/pangkas/issues/7).
 - **Find duplicate files.** Same-size candidates compared by content hash, to clear the second
   copy instead of the only one. Issue [#6](https://github.com/irvan-putra/pangkas/issues/6).
+- **Mutation testing.** The app's JVM unit tests get a PIT gate, and the web side a Stryker one. Issue [#8](https://github.com/irvan-putra/pangkas/issues/8).
