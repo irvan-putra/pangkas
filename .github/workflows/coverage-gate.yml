@@ -38,3 +38,13 @@ jobs:
             ${{ runner.os }}-robolectric-
       - name: Coverage gate
         run: gradle :app:coverageGate --no-daemon
+      # The per-class figure the gate graded, published so a change in the bundle figure can be
+      # read down to the classes that moved it. Without this the log carries the total and the
+      # evidence for why it moved is gone when the runner is torn down.
+      - name: Publish the figure the gate graded
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: coverage-figure
+          path: app/build/reports/jacoco/coverageFigure/coverageFigure.xml
+          if-no-files-found: warn
