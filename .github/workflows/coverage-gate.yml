@@ -23,6 +23,11 @@ permissions:
   # rises when coverage does. A push made with this token does not trigger another run.
   contents: write
 
+env:
+  # The one ratchet, fetched from patuh at this commit instead of carried in the tree. Moving it is a
+  # bump of this line, in the same run of patuh's tools/bump_pins.py that moves the guard pins, and
+  # patuh's tools/ratchet_dry_run.py replays the new file against every repository's history first.
+  RATCHET_REF: 02c2d5a0521e7996aae63665cefedbc600a4af7f
 jobs:
   coverage:
     runs-on: ubuntu-latest
@@ -52,8 +57,12 @@ jobs:
         # recorded, so a run that drops still fails against an older, higher point, and a run
         # that improves raises the floor for the next one.
         run: sh ci/record-coverage.sh python3 tools/coverage_point.py --figure app/build/reports/jacoco/coverageFigure/coverageFigure.xml --totals-json /tmp/coverage-totals.json --source-path app
+      - name: Fetch the ratchet
+        # The file this job is judged by, from patuh at RATCHET_REF. It prints the sha it fetched.
+        run: sh ci/fetch-ratchet.sh
+
       - name: Gate coverage at the recorded best
-        run: python3 ci/coverage_ratchet.py --totals /tmp/coverage-totals.json --history coverage-history.json
+        run: python3 "$RUNNER_TEMP/coverage_ratchet.py" --totals /tmp/coverage-totals.json --history coverage-history.json --slice total
       # The per-class figure the gate graded, published so a change in the bundle figure can be
       # read down to the classes that moved it. Without this the log carries the total and the
       # evidence for why it moved is gone when the runner is torn down.
