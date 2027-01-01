@@ -153,8 +153,12 @@ def main(argv=None):
     figures = percentages(got)
 
     if args.totals_json:
+        # The scope these figures were measured in. A floor recorded in one scope is not a verdict
+        # computed in another, and the ratchet refuses to compare them.
+        written = dict(figures)
+        written["scope"] = "coverage-gate"
         with open(args.totals_json, "w", encoding="utf-8") as handle:
-            json.dump(figures, handle, indent=1)
+            json.dump(written, handle, indent=1)
             handle.write("\n")
 
     run_id = args.run_id or os.environ.get("GITHUB_RUN_ID") or ""
