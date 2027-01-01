@@ -51,7 +51,7 @@ jobs:
         # Recorded before the comparison on purpose: the ratchet holds the best any point has
         # recorded, so a run that drops still fails against an older, higher point, and a run
         # that improves raises the floor for the next one.
-        run: sh ci/record-coverage.sh python3 tools/coverage_point.py --figure app/build/reports/jacoco/coverageFigure/coverageFigure.xml --totals-json /tmp/coverage-totals.json
+        run: sh ci/record-coverage.sh python3 tools/coverage_point.py --figure app/build/reports/jacoco/coverageFigure/coverageFigure.xml --totals-json /tmp/coverage-totals.json --source-path app
       - name: Gate coverage at the recorded best
         run: python3 ci/coverage_ratchet.py --totals /tmp/coverage-totals.json --history coverage-history.json
       # The per-class figure the gate graded, published so a change in the bundle figure can be
