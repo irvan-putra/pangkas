@@ -58,6 +58,35 @@
      75
     ]
    }
+  },
+  {
+   "run_id": "53087368056",
+   "run_at": "2027-01-01T04:19:01Z",
+   "commit": "54e8dca4432baf72362a04b4be295c8e8d0d48d0",
+   "tree": "54e912601cde0ab39c323421e36a8e63eb21c1cf",
+   "scope": "coverage-gate",
+   "statements": 75.99,
+   "branches": 66.81,
+   "lines": 75.9,
+   "functions": 70.0,
+   "counts": {
+    "INSTRUCTION": [
+     5517,
+     1743
+    ],
+    "BRANCH": [
+     304,
+     151
+    ],
+    "LINE": [
+     737,
+     234
+    ],
+    "METHOD": [
+     175,
+     75
+    ]
+   }
   }
  ]
 }
