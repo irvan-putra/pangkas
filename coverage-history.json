@@ -11,7 +11,53 @@
    "branches": 66.81,
    "lines": 75.9,
    "functions": 70.0,
-   "counts": {"INSTRUCTION": [5517, 1743], "BRANCH": [304, 151], "LINE": [737, 234], "METHOD": [175, 75]}
+   "counts": {
+    "INSTRUCTION": [
+     5517,
+     1743
+    ],
+    "BRANCH": [
+     304,
+     151
+    ],
+    "LINE": [
+     737,
+     234
+    ],
+    "METHOD": [
+     175,
+     75
+    ]
+   }
+  },
+  {
+   "run_id": "53087369133",
+   "run_at": "2027-01-01T04:18:53Z",
+   "commit": "60786db7fee0941daccd52cfe3c95a7edf6e631f",
+   "tree": "44ce4b5c47b8a23c6bef538f4462c585614e3f4c",
+   "scope": "coverage-gate",
+   "statements": 75.99,
+   "branches": 66.81,
+   "lines": 75.9,
+   "functions": 70.0,
+   "counts": {
+    "INSTRUCTION": [
+     5517,
+     1743
+    ],
+    "BRANCH": [
+     304,
+     151
+    ],
+    "LINE": [
+     737,
+     234
+    ],
+    "METHOD": [
+     175,
+     75
+    ]
+   }
   }
  ]
 }
