@@ -10,7 +10,7 @@ Ideas and gaps, one line each, each pointing at its issue. Built work is in the 
   [#2](https://github.com/irvan-putra/pangkas/issues/2).
 - **Signed release APK.** Debug only so far: needs the family signing workflow and the release
   gate. Issue [#3](https://github.com/irvan-putra/pangkas/issues/3).
-- **Coverage and mutation gates at 100%.** Unit tests cover the scan, the tree, the folder moves and the
+- **Coverage gate at 100%.** Unit tests cover the scan, the tree, the folder moves and the
   formatting. The Android glue (permissions, per-app reader, the screens) is covered only by the
   three render tests. Issue [#4](https://github.com/irvan-putra/pangkas/issues/4).
 - **Open the Pangkas folder in the file app.** The path is shown as selectable text; a button that
@@ -27,5 +27,5 @@ Ideas and gaps, one line each, each pointing at its issue. Built work is in the 
 
 **Coverage and checks**
 
-- [Coverage and mutation gates at 100%](https://github.com/irvan-putra/pangkas/issues/4)
+- [Coverage gate at 100%](https://github.com/irvan-putra/pangkas/issues/4)
 - [Coverage gate red: passed on 0166d9fa and failed on the next head](https://github.com/irvan-putra/pangkas/issues/9)
