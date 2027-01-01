@@ -1,0 +1,17 @@
+{
+ "started": "2027-01-01",
+ "points": [
+  {
+   "run_id": "53080316935",
+   "run_at": "2027-01-01T03:18:37Z",
+   "commit": "d04fa3af5db5d9837ab7c480318e731c4b9e48d9",
+   "tree": null,
+   "scope": "coverage-gate",
+   "statements": 75.99,
+   "branches": 66.81,
+   "lines": 75.9,
+   "functions": 70.0,
+   "counts": {"INSTRUCTION": [5517, 1743], "BRANCH": [304, 151], "LINE": [737, 234], "METHOD": [175, 75]}
+  }
+ ]
+}

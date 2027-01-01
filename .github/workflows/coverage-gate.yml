@@ -3,10 +3,15 @@ name: coverage gate
 # The coverage gate. The Robolectric tests are the whole app's tests: they run the framework
 # views and the provider on the JVM, so there is one figure and no second half on an emulator.
 #
-# The gate is at every measure covered - instructions, lines, branches and methods all at 100 -
-# over every class the app ships, with nothing excluded. A class the tests cannot reach is a
-# class to rewrite, mock or delete, not to carve out. Until that work lands the gate fails,
-# which is the honest state of a gate that exists from the day it goes on.
+# The gate is a ratchet (Irvan, 31 December 2026: "let's rachet them and let's see how many red we
+# will still have"): each run records what it measured in coverage-history.json, and the gate
+# fails only when a measure falls below the best this repository has already recorded. 100 stays
+# the goal on the coverage page and in the roadmap, not a failing gate. The measurement is still
+# every class the app ships, with nothing excluded - what changed is the bar, not the scope.
+#
+# The 27 December shape, a gate at 100 that stayed red until the app was covered, is superseded:
+# it demanded 1.0 of every measure, the app is at 76/76/67/70, and none of its 100 runs ever
+# succeeded (pangkas #9).
 on:
   push:
     branches: [main]
@@ -14,7 +19,9 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  # write: the run records its own point in coverage-history.json and pushes it, so the floor
+  # rises when coverage does. A push made with this token does not trigger another run.
+  contents: write
 
 jobs:
   coverage:
@@ -36,8 +43,17 @@ jobs:
           key: ${{ runner.os }}-robolectric-${{ hashFiles('app/build.gradle.kts') }}
           restore-keys: |
             ${{ runner.os }}-robolectric-
-      - name: Coverage gate
-        run: gradle :app:coverageGate --no-daemon
+      - name: The figure the gate grades
+        # The Robolectric suite, the report, and the four figures in the log. This is the same
+        # report the 100 gate graded; only the comparison below has changed.
+        run: gradle :app:coverageFigure --no-daemon
+      - name: Record this run's point in the history
+        # Recorded before the comparison on purpose: the ratchet holds the best any point has
+        # recorded, so a run that drops still fails against an older, higher point, and a run
+        # that improves raises the floor for the next one.
+        run: sh ci/record-coverage.sh python3 tools/coverage_point.py --figure app/build/reports/jacoco/coverageFigure/coverageFigure.xml --totals-json /tmp/coverage-totals.json
+      - name: Gate coverage at the recorded best
+        run: python3 ci/coverage_ratchet.py --totals /tmp/coverage-totals.json --history coverage-history.json
       # The per-class figure the gate graded, published so a change in the bundle figure can be
       # read down to the classes that moved it. Without this the log carries the total and the
       # evidence for why it moved is gone when the runner is torn down.
