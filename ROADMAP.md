@@ -18,7 +18,6 @@ Ideas and gaps, one line each, each pointing at its issue. Built work is in the 
   [#7](https://github.com/irvan-putra/pangkas/issues/7).
 - **Find duplicate files.** Same-size candidates compared by content hash, to clear the second
   copy instead of the only one. Issue [#6](https://github.com/irvan-putra/pangkas/issues/6).
-- **Mutation testing.** The app's JVM unit tests get a PIT gate, and the web side a Stryker one. Issue [#8](https://github.com/irvan-putra/pangkas/issues/8).
 
 **The app**
 
@@ -29,5 +28,4 @@ Ideas and gaps, one line each, each pointing at its issue. Built work is in the 
 **Coverage and checks**
 
 - [Coverage and mutation gates at 100%](https://github.com/irvan-putra/pangkas/issues/4)
-- [Mutation testing: PIT on the JVM unit tests, the gate and the first measurement](https://github.com/irvan-putra/pangkas/issues/8)
 - [Coverage gate red: passed on 0166d9fa and failed on the next head](https://github.com/irvan-putra/pangkas/issues/9)
