@@ -240,6 +240,36 @@
      75
     ]
    }
+  },
+  {
+   "run_id": "53108965014",
+   "run_at": "2027-01-01T07:49:45Z",
+   "commit": "236fc6e7c0662a178f6bd740eb66e525c5b09489",
+   "tree": "0b4c09df5ef5ad3efb7357dd3a8a6cfcf9982aed",
+   "scope": "coverage-gate",
+   "source": "95a005b83370f5bfdf1cf2995e989f3140e7ba99",
+   "statements": 75.99,
+   "branches": 66.81,
+   "lines": 75.9,
+   "functions": 70.0,
+   "counts": {
+    "INSTRUCTION": [
+     5517,
+     1743
+    ],
+    "BRANCH": [
+     304,
+     151
+    ],
+    "LINE": [
+     737,
+     234
+    ],
+    "METHOD": [
+     175,
+     75
+    ]
+   }
   }
  ]
 }
