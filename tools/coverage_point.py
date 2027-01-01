@@ -191,6 +191,14 @@ def main(argv=None):
     doc.setdefault("started", now[:10])
     doc.setdefault("points", [])
 
+    # A point that names no scope or no source cannot set a floor: the ratchet skips it and says so.
+    # Writing one anyway adds a line to the history that can never be compared, so the recorder
+    # refuses instead of recording something the gate will have to explain away.
+    missing = [name for name in ("scope", "source") if not point.get(name)]
+    if missing:
+        print("coverage_point: this point names no %s, so the ratchet could never compare it - "
+              "nothing was recorded" % " and no ".join(missing), file=sys.stderr)
+        return 2
     added, why_not = append(doc, point)
     if added:
         with open(args.history, "w", encoding="utf-8") as handle:
