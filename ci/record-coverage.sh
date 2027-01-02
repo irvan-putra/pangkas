@@ -2,8 +2,11 @@
 # Record this run's coverage point in coverage-history.json and push it, without losing to a
 # second writer of the same file.
 #
-#     ci/record-coverage.sh python3 tools/coverage_point.py --jacoco path/to/jacocoTestReport.xml
-#     ci/record-coverage.sh python3 ci/coverage_point.py --coverage-json coverage.json
+#     ci/record-coverage.sh python3 "$RUNNER_TEMP/coverage_point.py" --jacoco path/to/report.xml --source-path app
+#
+# The recorder is fetched from patuh by ci/fetch-recorder.sh, not carried in this repository, so the
+# path it runs from is the one that fetch wrote. COVERAGE_ROOT names the repository the point
+# belongs to, because the script's own location is a temporary directory.
 #
 # The Code checks job and the emulator job both write this one file on the same push, and two
 # pushes can land at the same moment, so one of them usually loses. Retrying on the same commit
