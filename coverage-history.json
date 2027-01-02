@@ -570,6 +570,26 @@
      75
     ]
    }
+  },
+  {
+   "run_id": "53244548954",
+   "run_at": "2027-01-02T03:53:10Z",
+   "statements": 75.99,
+   "statements_covered": 5517,
+   "statements_total": 7260,
+   "branches": 66.81,
+   "branches_covered": 304,
+   "branches_total": 455,
+   "functions": 70.0,
+   "functions_covered": 175,
+   "functions_total": 250,
+   "lines": 75.9,
+   "lines_covered": 737,
+   "lines_total": 971,
+   "commit": "489be0e76015c199d8789af155761a563e640cf4",
+   "tree": "2dd4686106cecc8206023ecf0216c99b07572acf",
+   "scope": "coverage-gate",
+   "source": "95a005b83370f5bfdf1cf2995e989f3140e7ba99"
   }
  ]
 }
